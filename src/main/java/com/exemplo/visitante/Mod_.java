@@ -1,0 +1,63 @@
+package com.exemplo.visitante;
+
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+@Mod(Mod_.ID)
+public class Mod_ {
+    public static final String ID = "visitante";
+
+    public static ResourceLocation rl(String p) { return new ResourceLocation(ID, p); }
+
+    static final DeferredRegister<EntityType<?>> ENTIDADES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
+    static final DeferredRegister<SoundEvent> SONS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);
+
+    public static final RegistryObject<EntityType<Visitante>> VISITANTE = ENTIDADES.register("visitante",
+            () -> EntityType.Builder.of(Visitante::new, MobCategory.MISC).sized(0.9f, 2.2f).build("visitante"));
+    public static final RegistryObject<SoundEvent> OLA = som("ola");
+    public static final RegistryObject<SoundEvent> RISADA = som("risada");
+    public static final RegistryObject<SoundEvent> ALEGRIA = som("alegria");
+
+    static final DeferredRegister<net.minecraft.world.item.Item> ITENS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
+    public static final RegistryObject<net.minecraft.world.item.Item> OVO = ITENS.register("ovo_visitante",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(VISITANTE, 0x1a1a8c, 0xb01010, new net.minecraft.world.item.Item.Properties()));
+
+    public static final SimpleChannel REDE = NetworkRegistry.newSimpleChannel(rl("rede"), () -> "1", "1"::equals, "1"::equals);
+
+    /** Pacote vazio: manda o cliente mostrar o susto. */
+    public static class Susto {}
+
+    static RegistryObject<SoundEvent> som(String n) {
+        return SONS.register(n, () -> SoundEvent.createVariableRangeEvent(rl(n)));
+    }
+
+    public Mod_() {
+        var bus = FMLJavaModLoadingContext.get().getModEventBus();
+        ENTIDADES.register(bus);
+        SONS.register(bus);
+        ITENS.register(bus);
+        bus.addListener((net.minecraftforge.event.BuildCreativeModeTabContentsEvent e) -> {
+            if (e.getTabKey() == net.minecraft.world.item.CreativeModeTabs.SPAWN_EGGS) e.accept(OVO);
+        });
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(VISITANTE.get(), Visitante.atributos().build()));
+        REDE.registerMessage(0, Susto.class, (m, b) -> {}, (FriendlyByteBuf b) -> new Susto(), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Cliente.mostrarSusto()));
+            ctx.get().setPacketHandled(true);
+        });
+        MinecraftForge.EVENT_BUS.register(Jogo.class);
+    }
+}

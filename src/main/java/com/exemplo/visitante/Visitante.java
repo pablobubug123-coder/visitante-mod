@@ -24,6 +24,21 @@ public class Visitante extends PathfinderMob {
 
     private boolean doOvo;
 
+    // modo usado pela animação
+    public static final byte PEDINDO = 0, PERSEGUINDO = 1, ESPIANDO = 2, FELIZ = 3;
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Byte> MODO =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(Visitante.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.BYTE);
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(MODO, PEDINDO);
+    }
+
+    public byte modo() { return entityData.get(MODO); }
+    public void modo(byte m) { entityData.set(MODO, m); }
+
     @Override
     public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(net.minecraft.world.level.ServerLevelAccessor l,
             net.minecraft.world.DifficultyInstance dif, net.minecraft.world.entity.MobSpawnType tipo,

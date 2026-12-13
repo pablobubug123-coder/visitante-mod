@@ -41,6 +41,8 @@ public class Jogo {
         Visitante ele;
         int espera = ESPERA, tempo, entregue, proximoBip, saida, morte;
         boolean missao;
+        int vigia, olhado, pausa = 20 * 90;     // aparições sem pedido
+        net.minecraft.core.BlockPos janela;
     }
 
     static final Map<UUID, Estado> ESTADOS = new HashMap<>();
@@ -74,17 +76,19 @@ public class Jogo {
         if (s.saida > 0) {                       // comemorando antes de ir embora
             if (s.ele != null) {
                 p.serverLevel().sendParticles(ParticleTypes.HEART, s.ele.getX(), s.ele.getY() + 2.4, s.ele.getZ(), 1, .4, .2, .4, 0);
-                s.ele.setPos(s.ele.getX(), s.ele.getY() + (s.saida % 10 < 5 ? .08 : -.08), s.ele.getZ());
             }
             if (--s.saida == 0) limpar(p);
             return;
         }
-        if (feitas >= PEDIDOS.length) {
-            if (dia >= 4) perseguir(p, s, d);
+        if (feitas >= PEDIDOS.length && dia >= 4) {
+            if (s.vigia > 0) sumir(s);
+            perseguir(p, s, d);
             return;
         }
         if (!s.missao) {
-            if (dia > feitas && --s.espera <= 0) comecar(p, s, feitas);
+            if (feitas < PEDIDOS.length && dia > feitas && --s.espera <= 0) comecar(p, s, feitas);
+            else if (dia <= 3) rondar(p, s);
+            else if (s.vigia > 0) sumir(s);
             return;
         }
 
@@ -95,6 +99,8 @@ public class Jogo {
             assustar(p, s);
             return;
         }
+        if (s.tempo <= 200 && s.tempo % 5 == 0)       // últimos 10 segundos
+            Mod_.REDE.send(PacketDistributor.PLAYER.with(() -> p), new Mod_.Susto(true));
         p.displayClientMessage(Component.literal("§cEntregue: " + ped.qtd() + " " + ped.nome() + " (" + s.entregue + "/"
                 + ped.qtd() + ")  §f" + (s.tempo + 19) / 20 + "s  §7[clique direito nele]"), true);
         if (--s.proximoBip <= 0) {
@@ -105,7 +111,7 @@ public class Jogo {
     }
 
     static void comecar(ServerPlayer p, Estado s, int n) {
-        limpar(p.getUUID(), s);
+        sumir(s);
         s.missao = true;
         s.tempo = TEMPO;
         s.entregue = 0;
@@ -118,6 +124,7 @@ public class Jogo {
         if (s.ele == null || !s.ele.isAlive() || s.ele.level() != p.level()) {
             if (s.ele != null) s.ele.discard();
             aparecer(p, s, 20);
+            s.ele.modo(Visitante.PERSEGUINDO);
             legenda(p, "Agora entregue VOCÊ. CORRA!");
         }
         Vec3 dir = p.position().subtract(s.ele.position());
@@ -146,6 +153,93 @@ public class Jogo {
         double lado = dist > 5 ? -1 : 1;         // na perseguição ele surge por trás
         v.setPos(p.getX() + olhar.x * dist * lado, p.getY(), p.getZ() + olhar.z * dist * lado);
         olhar(v, p);
+    }
+
+    static void sumir(Estado s) {
+        if (s.ele != null) {
+            if (s.ele.level() instanceof net.minecraft.server.level.ServerLevel l)
+                l.sendParticles(ParticleTypes.LARGE_SMOKE, s.ele.getX(), s.ele.getY() + 1, s.ele.getZ(), 20, .3, .8, .3, .01);
+            s.ele.discard();
+        }
+        s.ele = null;
+        s.vigia = 0;
+        s.olhado = 0;
+        s.janela = null;
+    }
+
+    static boolean noite(ServerPlayer p) {
+        long hora = p.server.overworld().getDayTime() % 24000;
+        return hora > 13000 && hora < 23000;
+    }
+
+    /** De quando em quando ele só observa. À noite, procura uma janela. */
+    static void rondar(ServerPlayer p, Estado s) {
+        if (s.vigia > 0) {
+            if (s.ele == null || !s.ele.isAlive() || s.ele.level() != p.level()) {
+                sumir(s);
+                return;
+            }
+            olhar(s.ele, p);
+            Vec3 ate = s.ele.position().add(0, 1.4, 0).subtract(p.getEyePosition());
+            if (p.getViewVector(1f).dot(ate.normalize()) > .96) s.olhado++;
+            boolean perto = s.ele.distanceToSqr(p) < 9
+                    || (s.janela != null && s.janela.distToCenterSqr(p.position()) < 6);
+            if (--s.vigia <= 0 || s.olhado > 50 || perto) sumir(s);
+            return;
+        }
+        if (--s.pausa > 0) return;
+        boolean escuro = noite(p);
+        // à noite a cada 40-80 s; de dia a cada 2-4 min
+        int base = escuro ? 20 * 40 : 20 * 120;
+        s.pausa = base + p.getRandom().nextInt(base);
+        if (!(escuro && espiarJanela(p, s))) observarDeLonge(p, s);
+    }
+
+    static boolean espiarJanela(ServerPlayer p, Estado s) {
+        var l = p.serverLevel();
+        var centro = p.blockPosition();
+        var achadas = new java.util.ArrayList<net.minecraft.core.BlockPos[]>();
+        for (var pos : net.minecraft.core.BlockPos.betweenClosed(centro.offset(-10, 0, -10), centro.offset(10, 3, 10))) {
+            var bloco = l.getBlockState(pos);
+            if (!bloco.is(net.minecraftforge.common.Tags.Blocks.GLASS) && !bloco.is(net.minecraftforge.common.Tags.Blocks.GLASS_PANES))
+                continue;
+            var lado = net.minecraft.core.Direction.getNearest(pos.getX() + .5 - p.getX(), 0, pos.getZ() + .5 - p.getZ());
+            var fora = pos.relative(lado).below();
+            // do lado de fora: espaço livre e céu aberto um pouco adiante
+            if (l.getBlockState(fora).getCollisionShape(l, fora).isEmpty()
+                    && l.getBlockState(fora.above()).getCollisionShape(l, fora.above()).isEmpty()
+                    && l.canSeeSky(fora.relative(lado, 2).above()))
+                achadas.add(new net.minecraft.core.BlockPos[]{pos.immutable(), fora});
+        }
+        if (achadas.isEmpty()) return false;
+        var escolha = achadas.get(p.getRandom().nextInt(achadas.size()));
+        vigiar(p, s, Vec3.atBottomCenterOf(escolha[1]), 20 * 25);
+        s.janela = escolha[0];
+        p.playNotifySound(SoundEvents.GLASS_HIT, SoundSource.HOSTILE, 1f, .6f);
+        return true;
+    }
+
+    static void observarDeLonge(ServerPlayer p, Estado s) {
+        var l = p.serverLevel();
+        for (int i = 0; i < 12; i++) {
+            double ang = p.getRandom().nextDouble() * Math.PI * 2;
+            int x = (int) Math.floor(p.getX() + Math.cos(ang) * 16);
+            int z = (int) Math.floor(p.getZ() + Math.sin(ang) * 16);
+            int y = l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (Math.abs(y - p.getY()) > 8) continue;
+            vigiar(p, s, new Vec3(x + .5, y, z + .5), 20 * 12);
+            return;
+        }
+    }
+
+    static void vigiar(ServerPlayer p, Estado s, Vec3 onde, int duracao) {
+        s.ele = Mod_.VISITANTE.get().create(p.serverLevel());
+        s.ele.modo(Visitante.ESPIANDO);
+        s.ele.setPos(onde.x, onde.y, onde.z);
+        olhar(s.ele, p);
+        p.serverLevel().addFreshEntity(s.ele);
+        s.vigia = duracao;
+        s.olhado = 0;
     }
 
     static void garantirPerto(ServerPlayer p, Estado s) {
@@ -180,6 +274,7 @@ public class Jogo {
             d.putInt("feitas", n + 1);
             s.missao = false;
             s.saida = 60;
+            v.modo(Visitante.FELIZ);
             tocar(p, Mod_.ALEGRIA.get());
             legenda(p, "Obrigado! :D");
         }
@@ -246,6 +341,15 @@ public class Jogo {
                     d.putBoolean("fim", false);
                     d.putInt("feitas", PEDIDOS.length);
                     d.putLong("inicio", p.server.overworld().getDayTime() / 24000 - 3);
+                    return 1;
+                }))
+                .then(Commands.literal("espiar").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    Estado s = ESTADOS.computeIfAbsent(p.getUUID(), k -> new Estado());
+                    if (s.missao || s.saida > 0 || s.morte > 0) return 0;
+                    sumir(s);
+                    if (!espiarJanela(p, s)) observarDeLonge(p, s);
+                    s.pausa = 20 * 60;
                     return 1;
                 }))
                 .then(Commands.literal("reiniciar").executes(c -> {

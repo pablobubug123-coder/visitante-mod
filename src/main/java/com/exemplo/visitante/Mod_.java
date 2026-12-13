@@ -38,8 +38,10 @@ public class Mod_ {
 
     public static final SimpleChannel REDE = NetworkRegistry.newSimpleChannel(rl("rede"), () -> "1", "1"::equals, "1"::equals);
 
-    /** Pacote vazio: manda o cliente mostrar o susto. */
-    public static class Susto {}
+    /** tremer = false: mostra o susto. tremer = true: sai da tela cheia e treme. */
+    public record Susto(boolean tremer) {
+        public Susto() { this(false); }
+    }
 
     static RegistryObject<SoundEvent> som(String n) {
         return SONS.register(n, () -> SoundEvent.createVariableRangeEvent(rl(n)));
@@ -54,8 +56,11 @@ public class Mod_ {
             if (e.getTabKey() == net.minecraft.world.item.CreativeModeTabs.SPAWN_EGGS) e.accept(OVO);
         });
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(VISITANTE.get(), Visitante.atributos().build()));
-        REDE.registerMessage(0, Susto.class, (m, b) -> {}, (FriendlyByteBuf b) -> new Susto(), (m, ctx) -> {
-            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Cliente.mostrarSusto()));
+        REDE.registerMessage(0, Susto.class, (m, b) -> b.writeBoolean(m.tremer()), (FriendlyByteBuf b) -> new Susto(b.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+                if (m.tremer()) Cliente.tremer();
+                else Cliente.mostrarSusto();
+            }));
             ctx.get().setPacketHandled(true);
         });
         MinecraftForge.EVENT_BUS.register(Jogo.class);

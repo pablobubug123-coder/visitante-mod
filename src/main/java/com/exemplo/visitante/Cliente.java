@@ -24,7 +24,48 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = Mod_.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class Cliente {
-    static long sustoAte;
+    static long sustoAte, tremerAte;
+    static boolean tremendo, eraTelaCheia, temPos;
+    static final int[] posX = new int[1], posY = new int[1];
+
+    static void tremer() { tremerAte = System.currentTimeMillis() + 600; }
+
+    @Mod.EventBusSubscriber(modid = Mod_.ID, value = Dist.CLIENT)
+    public static class Tremor {
+        @SubscribeEvent
+        public static void tick(net.minecraftforge.event.TickEvent.ClientTickEvent e) {
+            if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+            var janela = Minecraft.getInstance().getWindow();
+            boolean ativo = System.currentTimeMillis() < Math.max(tremerAte, tremerAte == 0 ? 0 : sustoAte);
+            if (ativo && !tremendo) {                 // começou: sai da tela cheia
+                tremendo = true;
+                temPos = false;
+                eraTelaCheia = janela.isFullscreen();
+                if (eraTelaCheia) janela.toggleFullScreen();
+            } else if (ativo && !janela.isFullscreen()) {
+                long id = janela.getWindow();
+                if (!temPos) {                        // guarda o lugar da janela
+                    org.lwjgl.glfw.GLFW.glfwGetWindowPos(id, posX, posY);
+                    temPos = true;
+                }
+                org.lwjgl.glfw.GLFW.glfwSetWindowPos(id, posX[0] + (int) (Math.random() * 30) - 15,
+                        posY[0] + (int) (Math.random() * 30) - 15);
+            } else if (!ativo && tremendo) {          // acabou: volta como estava
+                tremendo = false;
+                tremerAte = 0;
+                if (temPos) org.lwjgl.glfw.GLFW.glfwSetWindowPos(janela.getWindow(), posX[0], posY[0]);
+                if (eraTelaCheia && !janela.isFullscreen()) janela.toggleFullScreen();
+            }
+        }
+
+        @SubscribeEvent
+        public static void camera(net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles e) {
+            if (!tremendo) return;
+            e.setYaw(e.getYaw() + (float) (Math.random() - .5) * 2f);
+            e.setPitch(e.getPitch() + (float) (Math.random() - .5) * 2f);
+            e.setRoll(e.getRoll() + (float) (Math.random() - .5) * 4f);
+        }
+    }
 
     static void mostrarSusto() { sustoAte = System.currentTimeMillis() + 2500; }
 
@@ -65,6 +106,7 @@ public class Cliente {
         public void render(Visitante v, float yaw, float partial, PoseStack pose, MultiBufferSource buf, int luz) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+            animar(v, v.tickCount + partial, pose);
             var m = pose.last().pose();
             var n = pose.last().normal();
             for (int t = 0; t < 3; t++) {
@@ -81,6 +123,34 @@ public class Cliente {
             }
             pose.popPose();
             super.render(v, yaw, partial, pose, buf, luz);
+        }
+
+        /** Movimentos do corpo inteiro, um para cada modo. */
+        private void animar(Visitante v, float t, PoseStack pose) {
+            float cresce = Math.min(1f, t / 10f);          // surge crescendo
+            float respira = (float) Math.sin(t * .12) * .025f;
+            switch (v.modo()) {
+                case Visitante.PERSEGUINDO -> {
+                    pose.translate(Math.sin(t * 2.3) * .04, Math.abs(Math.sin(t * .5)) * .25, 0);
+                    pose.mulPose(Axis.XP.rotationDegrees(22));
+                    pose.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(t * .5) * 9));
+                }
+                case Visitante.ESPIANDO -> {
+                    // inclina devagar para o lado, com um tremor de vez em quando
+                    pose.translate(t % 90 < 6 ? Math.sin(t * 3) * .05 : 0, 0, 0);
+                    pose.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(t * .04) * 14));
+                    pose.mulPose(Axis.XP.rotationDegrees(7));
+                }
+                case Visitante.FELIZ -> {
+                    pose.translate(0, Math.abs(Math.sin(t * .35)) * .5, 0);
+                    pose.mulPose(Axis.YP.rotationDegrees(t * 18));
+                }
+                default -> {
+                    pose.translate(0, .1 + Math.sin(t * .1) * .08, 0);
+                    pose.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(t * .07) * 4));
+                }
+            }
+            pose.scale(cresce * (1 - respira), cresce * (1 + respira), cresce * (1 - respira));
         }
 
         @Override

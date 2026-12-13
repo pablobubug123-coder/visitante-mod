@@ -21,12 +21,19 @@ import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = Mod_.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class Cliente {
     static long sustoAte, tremerAte;
     static boolean tremendo, eraTelaCheia, temPos;
-    static final int[] posX = new int[1], posY = new int[1];
+    static final int[] posX = new int[1], posY = new int[1], larg = new int[1], alt = new int[1];
+    static int espera;
+    static double fase;
+    static long inicioTremor;
+
+    /** 0 quando começam os 10 segundos, 1 no fim. */
+    static float forca() { return Math.min(1f, (System.currentTimeMillis() - inicioTremor) / 10000f); }
 
     static void tremer() { tremerAte = System.currentTimeMillis() + 600; }
 
@@ -36,24 +43,39 @@ public class Cliente {
         public static void tick(net.minecraftforge.event.TickEvent.ClientTickEvent e) {
             if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
             var janela = Minecraft.getInstance().getWindow();
+            long id = janela.getWindow();
             boolean ativo = System.currentTimeMillis() < Math.max(tremerAte, tremerAte == 0 ? 0 : sustoAte);
             if (ativo && !tremendo) {                 // começou: sai da tela cheia
                 tremendo = true;
                 temPos = false;
+                espera = 0;
+                inicioTremor = System.currentTimeMillis();
                 eraTelaCheia = janela.isFullscreen();
                 if (eraTelaCheia) janela.toggleFullScreen();
-            } else if (ativo && !janela.isFullscreen()) {
-                long id = janela.getWindow();
-                if (!temPos) {                        // guarda o lugar da janela
-                    org.lwjgl.glfw.GLFW.glfwGetWindowPos(id, posX, posY);
+            } else if (ativo) {
+                if (janela.isFullscreen() || ++espera < 4) return;
+                var tela = GLFW.glfwGetVideoMode(GLFW.glfwGetPrimaryMonitor());
+                if (tela == null) return;
+                if (!temPos) {                        // guarda lugar e tamanho, e encolhe
+                    GLFW.glfwRestoreWindow(id);
+                    GLFW.glfwGetWindowPos(id, posX, posY);
+                    GLFW.glfwGetWindowSize(id, larg, alt);
+                    GLFW.glfwSetWindowSize(id, tela.width() * 6 / 10, tela.height() * 6 / 10);
                     temPos = true;
                 }
-                org.lwjgl.glfw.GLFW.glfwSetWindowPos(id, posX[0] + (int) (Math.random() * 30) - 15,
-                        posY[0] + (int) (Math.random() * 30) - 15);
-            } else if (!ativo && tremendo) {          // acabou: volta como estava
+                // vai de um lado ao outro, passando pelos cantos
+                fase += .35 + .45 * forca();
+                int livreX = tela.width() * 4 / 10, livreY = Math.max(0, tela.height() * 4 / 10 - 80);
+                int x = (int) ((Math.sin(fase) + 1) / 2 * livreX + Math.random() * 24 - 12);
+                int y = 40 + (int) ((Math.sin(fase * .61) + 1) / 2 * livreY + Math.random() * 24 - 12);
+                GLFW.glfwSetWindowPos(id, x, y);
+            } else if (tremendo) {                    // acabou: volta como estava
                 tremendo = false;
                 tremerAte = 0;
-                if (temPos) org.lwjgl.glfw.GLFW.glfwSetWindowPos(janela.getWindow(), posX[0], posY[0]);
+                if (temPos) {
+                    GLFW.glfwSetWindowSize(id, larg[0], alt[0]);
+                    GLFW.glfwSetWindowPos(id, posX[0], posY[0]);
+                }
                 if (eraTelaCheia && !janela.isFullscreen()) janela.toggleFullScreen();
             }
         }
@@ -76,6 +98,16 @@ public class Cliente {
 
     @SubscribeEvent
     public static void overlays(RegisterGuiOverlaysEvent e) {
+        e.registerAboveAll("sangue", (gui, g, partial, w, h) -> {
+            if (!tremendo) return;
+            float pulso = (float) Math.abs(Math.sin(System.currentTimeMillis() / 180.0));
+            int alfa = (int) (50 + 110 * forca() + 30 * pulso);
+            g.fill(0, 0, w, h, (alfa << 24) | 0x8A0303);
+            // bordas mais escuras
+            int borda = (int) (h * (.12f + .18f * forca()));
+            g.fillGradient(0, 0, w, borda, 0xE0400000, 0x00400000);
+            g.fillGradient(0, h - borda, w, h, 0x00400000, 0xE0400000);
+        });
         e.registerAboveAll("susto", (gui, g, partial, w, h) -> {
             if (System.currentTimeMillis() > sustoAte) return;
             int tremor = (int) (Math.random() * 12) - 6;
@@ -109,6 +141,19 @@ public class Cliente {
             animar(v, v.tickCount + partial, pose);
             var m = pose.last().pose();
             var n = pose.last().normal();
+            if (v.modo() == Visitante.PEDINDO || v.modo() == Visitante.ESPIANDO) {   // parado
+                VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl("textures/parado.png")));
+                float meia = 0.8228f;
+                float[][] cantos = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, 2.2f, 1, 0}, {-meia, 2.2f, 0, 0}};
+                for (float[] c : cantos) {
+                    q.vertex(m, c[0], c[1], 0).color(255, 255, 255, 255).uv(c[2], c[3])
+                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                            .normal(n, 0, 1, 0).endVertex();
+                }
+                pose.popPose();
+                super.render(v, yaw, partial, pose, buf, luz);
+                return;
+            }
             for (int t = 0; t < 3; t++) {
                 VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(TEX[t]));
                 for (float[] f : tris.get(t)) {

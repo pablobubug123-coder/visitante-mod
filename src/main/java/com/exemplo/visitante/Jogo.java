@@ -284,7 +284,7 @@ public class Jogo {
         s.missao = false;
         s.morte = 45;
         Mod_.REDE.send(PacketDistributor.PLAYER.with(() -> p), new Mod_.Susto());
-        tocar(p, Mod_.RISADA.get());
+        p.playNotifySound(Mod_.RISADA.get(), SoundSource.MASTER, 1f, 1f);
     }
 
     static void tocar(ServerPlayer p, SoundEvent som) {

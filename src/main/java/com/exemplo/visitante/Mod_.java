@@ -48,6 +48,7 @@ public class Mod_ {
     }
 
     public record Fase(int fase) {}
+    public record Voz(int nivel) {}
 
     static RegistryObject<SoundEvent> som(String n) {
         return SONS.register(n, () -> SoundEvent.createVariableRangeEvent(rl(n)));
@@ -74,6 +75,12 @@ public class Mod_ {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Dia4.receber(m.fase())));
             ctx.get().setPacketHandled(true);
         });
+        // volume do microfone (0 a 100). So o numero vai ao servidor, nunca o audio.
+        REDE.registerMessage(2, Voz.class, (m, b) -> b.writeByte(m.nivel()), b -> new Voz(b.readByte()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> Depois.ouvir(ctx.get().getSender(), m.nivel()));
+            ctx.get().setPacketHandled(true);
+        });
+        MinecraftForge.EVENT_BUS.register(Depois.class);
         MinecraftForge.EVENT_BUS.register(Jogo.class);
     }
 }

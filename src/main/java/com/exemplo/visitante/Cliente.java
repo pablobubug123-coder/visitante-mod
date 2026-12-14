@@ -43,6 +43,40 @@ public class Cliente {
         }
     }
 
+    /** Pergunta clara, fora do clima de terror. Padrao: tudo desligado. */
+    static class Permissao extends net.minecraft.client.gui.screens.Screen {
+        Permissao() { super(net.minecraft.network.chat.Component.empty()); }
+
+        private void botao(int y, java.util.function.Supplier<String> texto, Runnable acao) {
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    net.minecraft.network.chat.Component.literal(texto.get()), b -> {
+                        acao.run();
+                        b.setMessage(net.minecraft.network.chat.Component.literal(texto.get()));
+                    }).bounds(width / 2 - 140, y, 280, 20).build());
+        }
+
+        @Override
+        protected void init() {
+            botao(height / 2 - 30, () -> "Microfone (mede so o volume): " + (Sistema.mic ? "SIM" : "NAO"),
+                    () -> Sistema.mic = !Sistema.mic);
+            botao(height / 2 - 5, () -> "Trocar papel de parede por 30s: " + (Sistema.parede ? "SIM" : "NAO"),
+                    () -> Sistema.parede = !Sistema.parede);
+            botao(height / 2 + 30, () -> "Continuar", () -> {
+                Sistema.salvar();
+                onClose();
+            });
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float pt) {
+            renderBackground(g);
+            g.drawCenteredString(font, "O mod Visitante pede sua permissao", width / 2, height / 2 - 70, 0xFFFFFF);
+            g.drawCenteredString(font, "Nada e gravado. No dia 4, o jogo tambem FECHA sozinho.", width / 2,
+                    height / 2 - 55, 0xFFAAAA);
+            super.render(g, mx, my, pt);
+        }
+    }
+
     /** Tela que aparece ao entrar no mundo. O NO foge; so resta o YES. */
     static class Pergunta extends net.minecraft.client.gui.screens.Screen {
         Pergunta() { super(net.minecraft.network.chat.Component.empty()); }
@@ -95,8 +129,13 @@ public class Cliente {
             if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
             var mc = Minecraft.getInstance();
             if (perguntar && mc.player != null && mc.screen == null) {
-                perguntar = false;
-                mc.setScreen(new Pergunta());
+                Sistema.carregar();
+                if (!Sistema.decidido) {
+                    mc.setScreen(new Permissao());
+                } else {
+                    perguntar = false;
+                    mc.setScreen(new Pergunta());
+                }
             }
             somDoPanico();
             var janela = mc.getWindow();
@@ -220,15 +259,10 @@ public class Cliente {
             animar(v, v.tickCount + partial, pose);
             var m = pose.last().pose();
             var n = pose.last().normal();
-            if (v.modo() == Visitante.TRANSFORMADO) {
-                Forma.desenhar(m, n, buf);
-                pose.popPose();
-                super.render(v, yaw, partial, pose, buf, luz);
-                return;
-            }
-            if (v.modo() == Visitante.PEDINDO || v.modo() == Visitante.ESPIANDO) {   // parado
-                VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl("textures/parado.png")));
-                float meia = 0.8228f;
+            if (v.modo() == Visitante.PEDINDO || v.modo() == Visitante.ESPIANDO || v.modo() == Visitante.TRANSFORMADO) {   // parado
+                VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl(
+                        v.modo() == Visitante.TRANSFORMADO ? "textures/forma.png" : "textures/parado.png")));
+                float meia = v.modo() == Visitante.TRANSFORMADO ? 1.0006f : 0.8228f;
                 float[][] cantos = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, 2.2f, 1, 0}, {-meia, 2.2f, 0, 0}};
                 for (float[] c : cantos) {
                     q.vertex(m, c[0], c[1], 0).color(255, 255, 255, 255).uv(c[2], c[3])

@@ -29,9 +29,88 @@ public class Dia4 {
     static Caca caca;
 
     static void receber(int f) {
+        if (f == 6) {
+            Minecraft.getInstance().setScreen(new Deus());
+            return;
+        }
+        if (f == 5) {
+            Sistema.escutar();
+            return;
+        }
         if (f == 4 && fase != 4) inicioCaca = System.currentTimeMillis();
         fase = f;
         ate = System.currentTimeMillis() + 1200;
+    }
+
+    /** "I AM GOD" por 3 segundos; depois o jogo salva e fecha. */
+    static class Deus extends net.minecraft.client.gui.screens.Screen {
+        int t;
+
+        Deus() { super(Component.empty()); }
+
+        @Override
+        public void tick() {
+            if (t == 0) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(Mod_.RISADA.get(), .6f, 1f));
+            if (++t == 60) {
+                Sistema.trocarParede();
+                minecraft.stop();
+            }
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float pt) {
+            g.fill(0, 0, width, height, 0xFF000000);
+            g.pose().pushPose();
+            g.pose().translate(width / 2f + Math.random() * 8 - 4, height / 2f + Math.random() * 8 - 4, 0);
+            g.pose().scale(5, 5, 1);
+            g.drawCenteredString(font, "I AM GOD", 0, -4, 0xD00000);
+            g.pose().popPose();
+        }
+
+        @Override public boolean shouldCloseOnEsc() { return false; }
+        @Override public boolean isPauseScreen() { return false; }
+    }
+
+    /** Bichinhos espalhados em volta do jogador enquanto dura o dia 4. */
+    static final java.util.List<double[]> BICHOS = new java.util.ArrayList<>();
+    static final int[][] TAM = {{82, 115},{43, 79},{47, 47},{43, 43},{61, 93},{122, 75},{93, 65},{186, 65},{108, 93},{90, 65},{94, 39},{132, 107},{54, 36},{65, 133},{133, 89},{61, 47}};
+
+    static void espalhar() {
+        var mc = Minecraft.getInstance();
+        var r = new java.util.Random();
+        BICHOS.clear();
+        for (int i = 0; i < 40; i++) {
+            double x = mc.player.getX() + r.nextInt(41) - 20, z = mc.player.getZ() + r.nextInt(41) - 20;
+            int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    (int) Math.floor(x), (int) Math.floor(z));
+            BICHOS.add(new double[]{x, y, z, i % TAM.length});
+        }
+    }
+
+    static void desenharBichos(RenderLevelStageEvent e) {
+        var mc = Minecraft.getInstance();
+        var cam = e.getCamera().getPosition();
+        var buf = mc.renderBuffers().bufferSource();
+        var pose = e.getPoseStack();
+        for (double[] b : BICHOS) {
+            int k = (int) b[3];
+            float alt = Math.min(1.4f, TAM[k][1] / 80f), meia = alt * TAM[k][0] / TAM[k][1] / 2;
+            pose.pushPose();
+            pose.translate(b[0] - cam.x, b[1] - cam.y, b[2] - cam.z);
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-e.getCamera().getYRot() + 180));
+            var m = pose.last().pose();
+            var n = pose.last().normal();
+            var tipo = net.minecraft.client.renderer.RenderType.entityCutoutNoCull(Mod_.rl("textures/b/" + k + ".png"));
+            var vc = buf.getBuffer(tipo);
+            float[][] c = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, alt, 1, 0}, {-meia, alt, 0, 0}};
+            for (float[] q : c) {
+                vc.vertex(m, q[0], q[1], 0).color(255, 255, 255, 255).uv(q[2], q[3])
+                        .overlayCoords(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                        .uv2(net.minecraft.client.renderer.LightTexture.FULL_BRIGHT).normal(n, 0, 1, 0).endVertex();
+            }
+            buf.endBatch(tipo);
+            pose.popPose();
+        }
     }
 
     /** Audio em repeticao que comeca lento e acelera. */
@@ -59,15 +138,19 @@ public class Dia4 {
             var mc = Minecraft.getInstance();
             if (mc.level == null || System.currentTimeMillis() > ate) fase = 0;
             boolean agora = fase > 0;
+            if (mc.player != null && System.currentTimeMillis() < Sistema.ouvirAte && mc.player.tickCount % 5 == 0)
+                Mod_.REDE.sendToServer(new Mod_.Voz(Sistema.nivel));
             if (agora != vermelho) {                 // repinta a grama
                 vermelho = agora;
+                if (agora && mc.level != null) espalhar();
                 if (mc.level != null) mc.levelRenderer.allChanged();
             }
             if (fase > 0) mc.getMusicManager().stopPlaying();
             var sons = mc.getSoundManager();
-            if (fase > 0 && fase < 4) {
+            if (fase > 0) {
                 if (musica == null) {
-                    musica = SimpleSoundInstance.forUI(Mod_.MUSICA.get(), 1f, 1f);
+                    musica = new SimpleSoundInstance(Mod_.MUSICA.get().getLocation(), SoundSource.MASTER, .8f, 1f,
+                            SoundInstance.createUnseededRandom(), true, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);
                     sons.play(musica);
                 }
             } else if (musica != null) {
@@ -103,6 +186,7 @@ public class Dia4 {
 
         @SubscribeEvent
         public static void ceu(RenderLevelStageEvent e) {
+            if (vermelho && e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) desenharBichos(e);
             if (!vermelho || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
             RenderSystem.clearColor(.45f, .02f, .02f, 1f);
             RenderSystem.clear(16384, Minecraft.ON_OSX);     // 16384 = buffer de cor
@@ -122,6 +206,12 @@ public class Dia4 {
 
         @SubscribeEvent
         public static void telas(RegisterGuiOverlaysEvent e) {
+            e.registerAboveAll("fogo", (gui, g, partial, w, h) -> {
+                if (!vermelho) return;
+                int quadro = (int) (System.currentTimeMillis() / 70 % 20), alto = h / 4;
+                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                g.blit(Mod_.rl("textures/fogo.png"), 0, h - alto, w, alto, 0, quadro * 183, 245, 183, 245, 3660);
+            });
             e.registerAboveAll("lembranca", (gui, g, partial, w, h) -> {
                 if (fase != 2 && fase != 3) return;
                 g.fill(0, 0, w, h, 0xFF000000);

@@ -60,7 +60,6 @@ public class Jogo {
     public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator()) return;
         CompoundTag d = dados(p);
-        if (d.getBoolean("fim")) return;
         // relogio proprio: /time set e dormir nao fazem a contagem voltar
         long hora = p.server.overworld().getDayTime();
         long passou = d.contains("ultimo") ? hora - d.getLong("ultimo") : 0;
@@ -85,9 +84,14 @@ public class Jogo {
             if (--s.saida == 0) limpar(p);
             return;
         }
-        if (dia >= 4 && !s.missao) {          // dia 4: persegue mesmo com pedido faltando
+        if (dia >= 5) {                          // o mundo se corrompe
+            s.missao = false;
+            Depois.tick(p, s, dia);
+            return;
+        }
+        if (dia == 4 && !s.missao) {             // dia 4: persegue mesmo com pedido faltando
             if (s.vigia > 0) sumir(s);
-            perseguir(p, s, d);
+            if (!d.getBoolean("fim")) perseguir(p, s, d);
             return;
         }
         if (!s.missao) {
@@ -150,7 +154,9 @@ public class Jogo {
         Vec3 dir = p.position().subtract(s.ele.position());
         if (dir.length() < 1.3 || resta <= 0) {
             d.putBoolean("fim", true);
-            assustar(p, s);
+            sumir(s);
+            s.t4 = 0;
+            Mod_.REDE.send(PacketDistributor.PLAYER.with(() -> p), new Mod_.Fase(6));   // I AM GOD
             return;
         }
         if (dir.length() > 48) {                 // fugiu demais: ele reaparece atrás

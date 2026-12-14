@@ -41,6 +41,7 @@ public class Jogo {
         Visitante ele;
         int espera = ESPERA, tempo, entregue, proximoBip, saida, morte;
         boolean missao;
+        int t4;                                  // relogio do dia 4
         int vigia, olhado, pausa = 20 * 90;     // aparições sem pedido
         net.minecraft.core.BlockPos janela;
     }
@@ -60,9 +61,13 @@ public class Jogo {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator()) return;
         CompoundTag d = dados(p);
         if (d.getBoolean("fim")) return;
-        long hoje = p.server.overworld().getDayTime() / 24000;
-        if (!d.contains("inicio")) d.putLong("inicio", hoje);
-        long dia = hoje - d.getLong("inicio") + 1;
+        // relogio proprio: /time set e dormir nao fazem a contagem voltar
+        long hora = p.server.overworld().getDayTime();
+        long passou = d.contains("ultimo") ? hora - d.getLong("ultimo") : 0;
+        if (passou < 0) passou = Math.floorMod(passou, 24000L);
+        d.putLong("ultimo", hora);
+        d.putLong("relogio", d.getLong("relogio") + passou);
+        long dia = d.getLong("relogio") / 24000 + 1;
         int feitas = d.getInt("feitas");
         Estado s = ESTADOS.computeIfAbsent(p.getUUID(), k -> new Estado());
 
@@ -80,7 +85,7 @@ public class Jogo {
             if (--s.saida == 0) limpar(p);
             return;
         }
-        if (feitas >= PEDIDOS.length && dia >= 4) {
+        if (dia >= 4 && !s.missao) {          // dia 4: persegue mesmo com pedido faltando
             if (s.vigia > 0) sumir(s);
             perseguir(p, s, d);
             return;
@@ -120,15 +125,30 @@ public class Jogo {
         legenda(p, "Me traga " + PEDIDOS[n].qtd() + " " + PEDIDOS[n].nome());
     }
 
+    static final int FIM_MUSICA = 300, FIM_LEMBRANCA = 420, FIM_MORRA = 480, CACADA = 20 * 90;
+    static final String[] FALAS = {"Ele sofreu...", "Agora é a sua vez de morrer!", "Seu... seu DESGRAÇADO!",
+            "Não adianta correr!"};
+
     static void perseguir(ServerPlayer p, Estado s, CompoundTag d) {
+        int t = ++s.t4;
+        int fase = t < FIM_MUSICA ? 1 : t < FIM_LEMBRANCA ? 2 : t < FIM_MORRA ? 3 : 4;
+        if (t % 5 == 1) Mod_.REDE.send(PacketDistributor.PLAYER.with(() -> p), new Mod_.Fase(fase));
+        if (fase < 4) return;
+
         if (s.ele == null || !s.ele.isAlive() || s.ele.level() != p.level()) {
             if (s.ele != null) s.ele.discard();
             aparecer(p, s, 20);
-            s.ele.modo(Visitante.PERSEGUINDO);
-            legenda(p, "Agora entregue VOCÊ. CORRA!");
+            s.ele.modo(Visitante.TRANSFORMADO);
         }
+        int correndo = t - FIM_MORRA;
+        int resta = CACADA - correndo;
+        if (correndo % 120 == 1) legenda(p, FALAS[(correndo / 120) % FALAS.length]);
+        p.displayClientMessage(Component.literal("§4§lSOBREVIVA... SE PUDER  §f" + Math.max(0, (resta + 19) / 20) + "s"), true);
+        if (resta <= 200 && resta % 5 == 0)
+            Mod_.REDE.send(PacketDistributor.PLAYER.with(() -> p), new Mod_.Susto(true));
+
         Vec3 dir = p.position().subtract(s.ele.position());
-        if (dir.length() < 1.3) {
+        if (dir.length() < 1.3 || resta <= 0) {
             d.putBoolean("fim", true);
             assustar(p, s);
             return;
@@ -137,7 +157,8 @@ public class Jogo {
             colocarPerto(p, s.ele, 24);
             return;
         }
-        s.ele.setPos(s.ele.position().add(dir.normalize().scale(VELOCIDADE)));
+        double vel = VELOCIDADE - .04 + .09 * correndo / CACADA;   // vai ficando rapido
+        s.ele.setPos(s.ele.position().add(dir.normalize().scale(vel)));
         olhar(s.ele, p);
     }
 
@@ -321,7 +342,7 @@ public class Jogo {
         CompoundTag d = dados(p);
         d.putBoolean("fim", false);
         if (d.getInt("feitas") >= PEDIDOS.length) d.putInt("feitas", 0);
-        d.putLong("inicio", p.server.overworld().getDayTime() / 24000 - d.getInt("feitas"));
+        d.putLong("relogio", d.getInt("feitas") * 24000L);
         Estado s = new Estado();
         s.espera = 1;
         ESTADOS.put(p.getUUID(), s);
@@ -340,7 +361,7 @@ public class Jogo {
                     CompoundTag d = dados(p);
                     d.putBoolean("fim", false);
                     d.putInt("feitas", PEDIDOS.length);
-                    d.putLong("inicio", p.server.overworld().getDayTime() / 24000 - 3);
+                    d.putLong("relogio", 3 * 24000L);
                     return 1;
                 }))
                 .then(Commands.literal("espiar").executes(c -> {

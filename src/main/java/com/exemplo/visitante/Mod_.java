@@ -38,12 +38,16 @@ public class Mod_ {
 
     public static final RegistryObject<SoundEvent> SIM = som("sim");
     public static final RegistryObject<SoundEvent> PANICO = som("panico");
+    public static final RegistryObject<SoundEvent> MUSICA = som("musica");
+    public static final RegistryObject<SoundEvent> CACA = som("caca");
     public static final SimpleChannel REDE = NetworkRegistry.newSimpleChannel(rl("rede"), () -> "1", "1"::equals, "1"::equals);
 
     /** tremer = false: mostra o susto. tremer = true: sai da tela cheia e treme. */
     public record Susto(boolean tremer) {
         public Susto() { this(false); }
     }
+
+    public record Fase(int fase) {}
 
     static RegistryObject<SoundEvent> som(String n) {
         return SONS.register(n, () -> SoundEvent.createVariableRangeEvent(rl(n)));
@@ -63,6 +67,11 @@ public class Mod_ {
                 if (m.tremer()) Cliente.tremer();
                 else Cliente.mostrarSusto();
             }));
+            ctx.get().setPacketHandled(true);
+        });
+        // fase do dia 4: 1 mundo vermelho, 2 lembranca, 3 MORRA, 4 cacada
+        REDE.registerMessage(1, Fase.class, (m, b) -> b.writeByte(m.fase()), b -> new Fase(b.readByte()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Dia4.receber(m.fase())));
             ctx.get().setPacketHandled(true);
         });
         MinecraftForge.EVENT_BUS.register(Jogo.class);

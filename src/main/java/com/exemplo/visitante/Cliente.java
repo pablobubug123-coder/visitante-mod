@@ -220,6 +220,12 @@ public class Cliente {
             animar(v, v.tickCount + partial, pose);
             var m = pose.last().pose();
             var n = pose.last().normal();
+            if (v.modo() == Visitante.TRANSFORMADO) {
+                Forma.desenhar(m, n, buf);
+                pose.popPose();
+                super.render(v, yaw, partial, pose, buf, luz);
+                return;
+            }
             if (v.modo() == Visitante.PEDINDO || v.modo() == Visitante.ESPIANDO) {   // parado
                 VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl("textures/parado.png")));
                 float meia = 0.8228f;
@@ -254,7 +260,7 @@ public class Cliente {
             float cresce = Math.min(1f, t / 10f);          // surge crescendo
             float respira = (float) Math.sin(t * .12) * .025f;
             switch (v.modo()) {
-                case Visitante.PERSEGUINDO -> {
+                case Visitante.PERSEGUINDO, Visitante.TRANSFORMADO -> {
                     pose.translate(Math.sin(t * 2.3) * .04, Math.abs(Math.sin(t * .5)) * .25, 0);
                     pose.mulPose(Axis.XP.rotationDegrees(22));
                     pose.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(t * .5) * 9));

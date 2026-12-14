@@ -1,1 +1,1 @@
-{"ola": {"sounds": ["visitante:ola"]}, "risada": {"sounds": ["visitante:risada"]}, "alegria": {"sounds": ["visitante:alegria"]}, "sim": {"sounds": ["visitante:sim"]}, "panico": {"sounds": ["visitante:panico"]}}
+{"ola": {"sounds": ["visitante:ola"]}, "risada": {"sounds": ["visitante:risada"]}, "alegria": {"sounds": ["visitante:alegria"]}, "sim": {"sounds": ["visitante:sim"]}, "panico": {"sounds": ["visitante:panico"]}, "musica": {"sounds": [{"name": "visitante:musica", "stream": true}]}, "caca": {"sounds": ["visitante:caca"]}}

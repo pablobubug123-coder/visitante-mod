@@ -25,7 +25,7 @@ public class Visitante extends PathfinderMob {
     private boolean doOvo;
 
     // modo usado pela animação
-    public static final byte PEDINDO = 0, PERSEGUINDO = 1, ESPIANDO = 2, FELIZ = 3;
+    public static final byte PEDINDO = 0, PERSEGUINDO = 1, ESPIANDO = 2, FELIZ = 3, TRANSFORMADO = 4;
     private static final net.minecraft.network.syncher.EntityDataAccessor<Byte> MODO =
             net.minecraft.network.syncher.SynchedEntityData.defineId(Visitante.class,
                     net.minecraft.network.syncher.EntityDataSerializers.BYTE);

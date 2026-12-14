@@ -36,6 +36,8 @@ public class Mod_ {
     public static final RegistryObject<net.minecraft.world.item.Item> OVO = ITENS.register("ovo_visitante",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(VISITANTE, 0x1a1a8c, 0xb01010, new net.minecraft.world.item.Item.Properties()));
 
+    public static final RegistryObject<SoundEvent> SIM = som("sim");
+    public static final RegistryObject<SoundEvent> PANICO = som("panico");
     public static final SimpleChannel REDE = NetworkRegistry.newSimpleChannel(rl("rede"), () -> "1", "1"::equals, "1"::equals);
 
     /** tremer = false: mostra o susto. tremer = true: sai da tela cheia e treme. */

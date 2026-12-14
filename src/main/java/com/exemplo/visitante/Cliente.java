@@ -26,6 +26,57 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid = Mod_.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class Cliente {
     static long sustoAte, tremerAte;
+    static final String[] ERROS = {"Falha ao carregar o mundo", "ELE esta aqui", "player.exe parou",
+            "Memoria corrompida", "Nao ha como sair", "Voce disse SIM", "Erro 666: corra", "Arquivo nao encontrado"};
+    static net.minecraft.client.resources.sounds.SoundInstance risadaPanico;
+    static boolean perguntar;
+
+    static void somDoPanico() {
+        var sons = Minecraft.getInstance().getSoundManager();
+        boolean toca = tremendo && System.currentTimeMillis() >= sustoAte && System.currentTimeMillis() < tremerAte;
+        if (toca && (risadaPanico == null || !sons.isActive(risadaPanico))) {
+            risadaPanico = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(Mod_.PANICO.get(), 1f, 1f);
+            sons.play(risadaPanico);
+        } else if (!toca && risadaPanico != null) {
+            sons.stop(risadaPanico);
+            risadaPanico = null;
+        }
+    }
+
+    /** Tela que aparece ao entrar no mundo. O NO foge; so resta o YES. */
+    static class Pergunta extends net.minecraft.client.gui.screens.Screen {
+        Pergunta() { super(net.minecraft.network.chat.Component.empty()); }
+
+        @Override
+        protected void init() {
+            var sim = net.minecraft.client.gui.components.Button.builder(
+                    net.minecraft.network.chat.Component.literal("YES"), b -> {
+                        minecraft.getSoundManager().play(
+                                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(Mod_.SIM.get(), 1f, 1f));
+                        onClose();
+                    }).bounds(width / 2 - 90, height - 40, 70, 20).build();
+            var nao = net.minecraft.client.gui.components.Button.builder(
+                    net.minecraft.network.chat.Component.literal("NO"), b -> {
+                        b.setX((int) (Math.random() * (width - 70)));
+                        b.setY((int) (Math.random() * (height - 20)));
+                        b.setFocused(false);
+                        setFocused(null);
+                    }).bounds(width / 2 + 20, height - 40, 70, 20).build();
+            addRenderableWidget(sim);
+            addRenderableWidget(nao);
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float pt) {
+            g.fill(0, 0, width, height, 0xFF060303);
+            float esc = Math.min(width / 960f, height / 672f);
+            int w = (int) (960 * esc), h = (int) (672 * esc);
+            g.blit(Mod_.rl("textures/pergunta.png"), (width - w) / 2, (height - h) / 2, w, h, 0, 0, 960, 672, 960, 672);
+            super.render(g, mx, my, pt);
+        }
+
+        @Override public boolean shouldCloseOnEsc() { return false; }
+    }
     static boolean tremendo, eraTelaCheia, temPos;
     static final int[] posX = new int[1], posY = new int[1], larg = new int[1], alt = new int[1];
     static int espera;
@@ -42,7 +93,13 @@ public class Cliente {
         @SubscribeEvent
         public static void tick(net.minecraftforge.event.TickEvent.ClientTickEvent e) {
             if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
-            var janela = Minecraft.getInstance().getWindow();
+            var mc = Minecraft.getInstance();
+            if (perguntar && mc.player != null && mc.screen == null) {
+                perguntar = false;
+                mc.setScreen(new Pergunta());
+            }
+            somDoPanico();
+            var janela = mc.getWindow();
             long id = janela.getWindow();
             boolean ativo = System.currentTimeMillis() < Math.max(tremerAte, tremerAte == 0 ? 0 : sustoAte);
             if (ativo && !tremendo) {                 // começou: sai da tela cheia
@@ -81,6 +138,11 @@ public class Cliente {
         }
 
         @SubscribeEvent
+        public static void entrou(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) {
+            perguntar = true;
+        }
+
+        @SubscribeEvent
         public static void camera(net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles e) {
             if (!tremendo) return;
             e.setYaw(e.getYaw() + (float) (Math.random() - .5) * 2f);
@@ -107,6 +169,23 @@ public class Cliente {
             int borda = (int) (h * (.12f + .18f * forca()));
             g.fillGradient(0, 0, w, borda, 0xE0400000, 0x00400000);
             g.fillGradient(0, h - borda, w, h, 0x00400000, 0xE0400000);
+        });
+        e.registerAboveAll("erros", (gui, g, partial, w, h) -> {
+            if (!tremendo || System.currentTimeMillis() < sustoAte) return;
+            var fonte = Minecraft.getInstance().font;
+            int quantos = 2 + (int) (forca() * 16);          // cada vez mais janelas
+            for (int i = 0; i < quantos; i++) {
+                var r = new java.util.Random(inicioTremor + i * 7919L);
+                int x = r.nextInt(Math.max(1, w - 170)), y = r.nextInt(Math.max(1, h - 62));
+                g.fill(x - 1, y - 1, x + 171, y + 61, 0xFF000000);
+                g.fill(x, y, x + 170, y + 60, 0xFFC0C0C0);
+                g.fill(x + 2, y + 2, x + 168, y + 14, 0xFF000080);
+                g.drawString(fonte, "ERRO", x + 5, y + 4, 0xFFFFFF, false);
+                g.drawString(fonte, "X", x + 159, y + 4, 0xFFFFFF, false);
+                g.drawString(fonte, ERROS[r.nextInt(ERROS.length)], x + 8, y + 22, 0x000000, false);
+                g.fill(x + 65, y + 40, x + 105, y + 54, 0xFF808080);
+                g.drawString(fonte, "OK", x + 79, y + 43, 0x000000, false);
+            }
         });
         e.registerAboveAll("susto", (gui, g, partial, w, h) -> {
             if (System.currentTimeMillis() > sustoAte) return;

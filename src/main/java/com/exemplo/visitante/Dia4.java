@@ -26,9 +26,30 @@ public class Dia4 {
     static long ate, inicioCaca;
     static boolean vermelho;
     static SoundInstance musica;
+    static int nivel, nivelPintado;
+    static long nivelAte;
+
+    /** De 0 (normal) a 1 (tudo vermelho). */
+    static float corrupcao() {
+        if (fase > 0) return 1f;
+        return Math.min(1f, nivel / 4f);
+    }
+
+    static int mistura(int cor) {
+        float k = corrupcao();
+        int r = (int) (((cor >> 16) & 255) * (1 - k) + 0x8A * k);
+        int gr = (int) (((cor >> 8) & 255) * (1 - k) + 3 * k);
+        int b = (int) ((cor & 255) * (1 - k) + 3 * k);
+        return (r << 16) | (gr << 8) | b;
+    }
     static Caca caca;
 
     static void receber(int f) {
+        if (f >= 10) {
+            nivel = f - 10;
+            nivelAte = System.currentTimeMillis() + 2000;
+            return;
+        }
         if (f == 6) {
             Minecraft.getInstance().setScreen(new Deus());
             return;
@@ -137,7 +158,12 @@ public class Dia4 {
             if (e.phase != TickEvent.Phase.END) return;
             var mc = Minecraft.getInstance();
             if (mc.level == null || System.currentTimeMillis() > ate) fase = 0;
+            if (mc.level == null || System.currentTimeMillis() > nivelAte) nivel = 0;
             boolean agora = fase > 0;
+            if (nivel != nivelPintado) {             // o dia mudou: repinta o mundo
+                nivelPintado = nivel;
+                if (mc.level != null) mc.levelRenderer.allChanged();
+            }
             if (mc.player != null && System.currentTimeMillis() < Sistema.ouvirAte && mc.player.tickCount % 5 == 0)
                 Mod_.REDE.sendToServer(new Mod_.Voz(Sistema.nivel));
             if (agora != vermelho) {                 // repinta a grama
@@ -170,10 +196,11 @@ public class Dia4 {
 
         @SubscribeEvent
         public static void corNeblina(ViewportEvent.ComputeFogColor e) {
-            if (!vermelho) return;
-            e.setRed(.45f);
-            e.setGreen(.02f);
-            e.setBlue(.02f);
+            float k = corrupcao();
+            if (k <= 0) return;
+            e.setRed(e.getRed() * (1 - k) + .5f * k);
+            e.setGreen(e.getGreen() * (1 - k));
+            e.setBlue(e.getBlue() * (1 - k));
         }
 
         @SubscribeEvent
@@ -198,14 +225,22 @@ public class Dia4 {
         @SubscribeEvent
         public static void grama(RegisterColorHandlersEvent.Block e) {
             e.register((estado, mundo, pos, i) -> {
-                if (vermelho) return 0x8A0303;
-                return mundo != null && pos != null ? BiomeColors.getAverageGrassColor(mundo, pos)
-                        : GrassColor.getDefaultColor();
+                return mistura(mundo != null && pos != null ? BiomeColors.getAverageGrassColor(mundo, pos)
+                        : GrassColor.getDefaultColor());
             }, Blocks.GRASS_BLOCK, Blocks.GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN);
+            e.register((estado, mundo, pos, i) -> mistura(mundo != null && pos != null
+                            ? BiomeColors.getAverageFoliageColor(mundo, pos) : 0x48B518),
+                    Blocks.OAK_LEAVES, Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES, Blocks.VINE);
         }
 
         @SubscribeEvent
         public static void telas(RegisterGuiOverlaysEvent e) {
+            e.registerBelowAll("corrupcao", (gui, g, partial, w, h) -> {
+                float k = corrupcao();
+                if (k <= 0) return;
+                int alfa = (int) (25 * k + (fase > 0 ? 75 : 0) + Math.max(0, nivel - 3) * 8);
+                g.fill(0, 0, w, h, (Math.min(150, alfa) << 24) | 0x990000);
+            });
             e.registerAboveAll("fogo", (gui, g, partial, w, h) -> {
                 if (!vermelho) return;
                 int quadro = (int) (System.currentTimeMillis() / 70 % 20), alto = h / 4;

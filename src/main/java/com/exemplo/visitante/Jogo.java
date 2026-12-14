@@ -84,6 +84,9 @@ public class Jogo {
             if (--s.saida == 0) limpar(p);
             return;
         }
+        if (p.tickCount % 10 == 0)                  // o vermelho cresce com os dias
+            Mod_.REDE.send(PacketDistributor.PLAYER.with(() -> p), new Mod_.Fase(10 + (int) Math.min(8, dia - 1)));
+        if (dia >= 4 && p.tickCount % 100 == 0) Depois.animalMorto(p);
         if (dia >= 5) {                          // o mundo se corrompe
             s.missao = false;
             Depois.tick(p, s, dia);
@@ -129,7 +132,7 @@ public class Jogo {
         legenda(p, "Me traga " + PEDIDOS[n].qtd() + " " + PEDIDOS[n].nome());
     }
 
-    static final int FIM_MUSICA = 300, FIM_LEMBRANCA = 420, FIM_MORRA = 480, CACADA = 20 * 90;
+    static final int FIM_MUSICA = 100, FIM_LEMBRANCA = 200, FIM_MORRA = 240, CACADA = 20 * 90;
     static final String[] FALAS = {"Ele sofreu...", "Agora é a sua vez de morrer!", "Seu... seu DESGRAÇADO!",
             "Não adianta correr!"};
 
@@ -141,8 +144,11 @@ public class Jogo {
 
         if (s.ele == null || !s.ele.isAlive() || s.ele.level() != p.level()) {
             if (s.ele != null) s.ele.discard();
-            aparecer(p, s, 20);
+            aparecer(p, s, 10);
+            var olho = Vec3.directionFromRotation(0, p.getYRot());   // surge NA FRENTE do jogador
+            s.ele.setPos(p.getX() + olho.x * 10, p.getY(), p.getZ() + olho.z * 10);
             s.ele.modo(Visitante.TRANSFORMADO);
+            olhar(s.ele, p);
         }
         int correndo = t - FIM_MORRA;
         int resta = CACADA - correndo;
@@ -164,7 +170,7 @@ public class Jogo {
             return;
         }
         double vel = VELOCIDADE - .04 + .09 * correndo / CACADA;   // vai ficando rapido
-        s.ele.setPos(s.ele.position().add(dir.normalize().scale(vel)));
+        if (correndo > 50) s.ele.setPos(s.ele.position().add(dir.normalize().scale(vel)));
         olhar(s.ele, p);
     }
 
@@ -379,6 +385,17 @@ public class Jogo {
                     s.pausa = 20 * 60;
                     return 1;
                 }))
+                .then(Commands.literal("dia").then(Commands.argument("n",
+                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 30)).executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "n");
+                    limpar(p);
+                    CompoundTag d = dados(p);
+                    d.putBoolean("fim", false);
+                    d.putInt("feitas", Math.min(PEDIDOS.length, n - 1));
+                    d.putLong("relogio", (n - 1) * 24000L);
+                    return 1;
+                })))
                 .then(Commands.literal("reiniciar").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     limpar(p);

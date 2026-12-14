@@ -74,6 +74,12 @@ public class Cliente {
             g.drawCenteredString(font, "Nada e gravado. No dia 4, o jogo tambem FECHA sozinho.", width / 2,
                     height / 2 - 55, 0xFFAAAA);
             super.render(g, mx, my, pt);
+            if (Sistema.mic) {                        // teste ao vivo: fale e veja a barra
+                Sistema.escutar();
+                g.drawCenteredString(font, "Fale agora. Volume: " + Sistema.nivel, width / 2, height / 2 + 58, 0xFFFFFF);
+                g.fill(width / 2 - 100, height / 2 + 72, width / 2 + 100, height / 2 + 80, 0xFF333333);
+                g.fill(width / 2 - 100, height / 2 + 72, width / 2 - 100 + Sistema.nivel * 2, height / 2 + 80, 0xFF33CC33);
+            }
         }
     }
 
@@ -96,6 +102,12 @@ public class Cliente {
                         b.setFocused(false);
                         setFocused(null);
                     }).bounds(width / 2 + 20, height - 40, 70, 20).build();
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                    net.minecraft.network.chat.Component.literal("Permissoes"), b -> {
+                        perguntar = true;
+                        Sistema.decidido = false;
+                        minecraft.setScreen(new Permissao());
+                    }).bounds(5, 5, 90, 20).build());
             addRenderableWidget(sim);
             addRenderableWidget(nao);
         }

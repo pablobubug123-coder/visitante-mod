@@ -25,7 +25,7 @@ public class Depois {
     static Medidor de(ServerPlayer p) { return MEDIDORES.computeIfAbsent(p.getUUID(), k -> new Medidor()); }
 
     static void ouvir(ServerPlayer p, int nivel) {
-        if (p != null && nivel > 30) de(p).voz += (nivel - 30) / 12f;
+        if (p != null && nivel > 20) de(p).voz += (nivel - 20) / 4f;
     }
 
     static void tick(ServerPlayer p, Jogo.Estado s, long dia) {
@@ -36,7 +36,7 @@ public class Depois {
             m.proxima = 500 + p.getRandom().nextInt(500);
             p.sendSystemMessage(Component.literal("§4" + MENSAGENS[p.getRandom().nextInt(MENSAGENS.length)]));
         }
-        if (m.t % 400 == 100) animalMorto(p);
+        if (m.t % 400 == 1) for (int i = 0; i < 3; i++) animalMorto(p);
 
         long hora = p.server.overworld().getDayTime() % 24000;
         if (hora < 13000 || hora > 23000) {             // de dia ele some
@@ -89,7 +89,7 @@ public class Depois {
         if (l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(40), e -> e.getTags().contains("vis_morto")).size() >= 10)
             return;
         EntityType<?>[] tipos = {EntityType.COW, EntityType.CHICKEN, EntityType.PIG, EntityType.SHEEP};
-        int x = p.getBlockX() + p.getRandom().nextInt(33) - 16, z = p.getBlockZ() + p.getRandom().nextInt(33) - 16;
+        int x = p.getBlockX() + p.getRandom().nextInt(17) - 8, z = p.getBlockZ() + p.getRandom().nextInt(17) - 8;
         var pos = new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
         if (tipos[p.getRandom().nextInt(4)].create(l) instanceof Mob a) {
             a.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);

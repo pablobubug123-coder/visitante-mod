@@ -16,6 +16,7 @@ public class Visitante extends PathfinderMob {
         super(t, l);
         setNoGravity(true);
         noPhysics = true;
+        noCulling = true;
     }
 
     public static AttributeSupplier.Builder atributos() {

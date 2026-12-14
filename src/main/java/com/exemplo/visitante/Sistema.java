@@ -58,7 +58,7 @@ class Sistema {
                         soma += (double) v * v;
                     }
                     double rms = Math.sqrt(soma / Math.max(1, n / 2));
-                    nivel = (int) Math.min(100, rms / 60);
+                    nivel = (int) Math.min(100, rms / 15);
                 }
             } catch (Exception ex) {
                 nivel = 0;
@@ -78,14 +78,20 @@ class Sistema {
             }
             String script = String.join("\n",
                     "$antigo = (Get-ItemProperty 'HKCU:\\Control Panel\\Desktop').WallPaper",
+                    "$copia = Join-Path $env:TEMP 'visitante_antigo.img'",
+                    "if ($antigo -and (Test-Path -LiteralPath $antigo)) { Copy-Item -LiteralPath $antigo -Destination $copia -Force; $antigo = $copia }",
                     "$api = Add-Type -Name P -Namespace V -PassThru -MemberDefinition '[DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d);'",
-                    "$null = $api::SystemParametersInfo(20, 0, '" + img.toString().replace("'", "''") + "', 0)",
+                    "$null = $api::SystemParametersInfo(20, 0, '" + img.toString().replace("'", "''") + "', 3)",
                     "Start-Sleep -Seconds 30",
-                    "$null = $api::SystemParametersInfo(20, 0, $antigo, 0)",
+                    "$null = $api::SystemParametersInfo(20, 0, $antigo, 3)",
                     "");
-            var proc = new ProcessBuilder("powershell", "-NoProfile", "-Command", "-").start();
+            var log = Minecraft.getInstance().gameDirectory.toPath().resolve("logs/visitante-papel.log").toFile();
+            var proc = new ProcessBuilder("powershell", "-NoProfile", "-Command", "-")
+                    .redirectErrorStream(true).redirectOutput(log).start();
             proc.getOutputStream().write(script.getBytes(StandardCharsets.UTF_8));
             proc.getOutputStream().close();
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            com.mojang.logging.LogUtils.getLogger().warn("Visitante: nao troquei o papel de parede", ex);
+        }
     }
 }

@@ -3,6 +3,6 @@ loaderVersion="[47,)"
 license="Uso pessoal"
 [[mods]]
 modId="visitante"
-version="1.8.0"
+version="2.0.0"
 displayName="Visitante"
 description="Um visitante que pede itens. Nao o deixe esperando."

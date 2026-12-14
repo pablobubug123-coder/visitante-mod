@@ -7,8 +7,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.level.BlockEvent;
@@ -49,6 +47,7 @@ public class Depois {
             Jogo.sumir(s);
             Jogo.observarDeLonge(p, s);
             if (s.ele == null) return;
+            s.ele.modo(Visitante.TRANSFORMADO);          // a nova forma continua nos outros dias
             m.voz = m.barulho = 0;
             m.caca = false;
         }
@@ -84,23 +83,15 @@ public class Depois {
         return (n > 6 ? "§c" : "§a") + "|".repeat(n) + "§8" + "|".repeat(10 - n);
     }
 
+    /** Um corpo com sangue, ou so uma mancha, perto do jogador. */
     static void animalMorto(ServerPlayer p) {
         var l = p.serverLevel();
-        if (l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(40), e -> e.getTags().contains("vis_morto")).size() >= 10)
-            return;
-        EntityType<?>[] tipos = {EntityType.COW, EntityType.CHICKEN, EntityType.PIG, EntityType.SHEEP};
-        int x = p.getBlockX() + p.getRandom().nextInt(17) - 8, z = p.getBlockZ() + p.getRandom().nextInt(17) - 8;
-        var pos = new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-        if (tipos[p.getRandom().nextInt(4)].create(l) instanceof Mob a) {
-            a.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
-            a.setNoAi(true);
-            a.setSilent(true);
-            a.setInvulnerable(true);
-            a.setPersistenceRequired();
-            a.setCustomName(Component.literal("Dinnerbone"));   // vira de cabeca para baixo
-            a.addTag("vis_morto");
-            l.addFreshEntity(a);
-        }
+        if (l.getEntitiesOfClass(Corpo.class, p.getBoundingBox().inflate(32)).size() >= 40) return;
+        int x = p.getBlockX() + p.getRandom().nextInt(25) - 12, z = p.getBlockZ() + p.getRandom().nextInt(25) - 12;
+        int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        Corpo.colocar(l, Corpo.SANGUE, x + .5, y, z + .5);
+        int tipo = p.getRandom().nextInt(5);        // 0..2 corpo; 3 e 4 so sangue
+        if (tipo <= Corpo.ESQUELETO) Corpo.colocar(l, tipo, x + .5, y, z + .5);
     }
 
     @SubscribeEvent

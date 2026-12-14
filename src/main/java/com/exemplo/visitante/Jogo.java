@@ -86,7 +86,11 @@ public class Jogo {
         }
         if (p.tickCount % 10 == 0)                  // o vermelho cresce com os dias
             Mod_.REDE.send(PacketDistributor.PLAYER.with(() -> p), new Mod_.Fase(10 + (int) Math.min(8, dia - 1)));
-        if (dia >= 4 && p.tickCount % 100 == 0) Depois.animalMorto(p);
+        if (dia >= 4 && p.tickCount % 60 == 0) Depois.animalMorto(p);
+        if (dia >= 2 && !d.getBoolean("lar") && p.level() == p.server.overworld()) {
+            d.putBoolean("lar", true);
+            Lar.construir(p, 90);
+        }
         if (dia >= 5) {                          // o mundo se corrompe
             s.missao = false;
             Depois.tick(p, s, dia);
@@ -396,6 +400,10 @@ public class Jogo {
                     d.putLong("relogio", (n - 1) * 24000L);
                     return 1;
                 })))
+                .then(Commands.literal("lar").executes(c -> {
+                    Lar.construir(c.getSource().getPlayerOrException(), 20);
+                    return 1;
+                }))
                 .then(Commands.literal("reiniciar").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     limpar(p);

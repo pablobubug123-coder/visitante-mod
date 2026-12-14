@@ -24,6 +24,11 @@ public class Mod_ {
     public static ResourceLocation rl(String p) { return new ResourceLocation(ID, p); }
 
     static final DeferredRegister<EntityType<?>> ENTIDADES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
+    public static RegistryObject<EntityType<Corpo>> CORPO;
+    static {
+        CORPO = ENTIDADES.register("corpo", () -> EntityType.Builder.<Corpo>of(Corpo::new, MobCategory.MISC)
+                .sized(1f, .3f).clientTrackingRange(6).updateInterval(40).build("corpo"));
+    }
     static final DeferredRegister<SoundEvent> SONS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);
 
     public static final RegistryObject<EntityType<Visitante>> VISITANTE = ENTIDADES.register("visitante",

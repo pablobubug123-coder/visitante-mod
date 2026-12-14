@@ -207,6 +207,7 @@ public class Cliente {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(Mod_.VISITANTE.get(), Desenho::new);
+        e.registerEntityRenderer(Mod_.CORPO.get(), DesenhoCorpo::new);
     }
 
     @SubscribeEvent
@@ -245,6 +246,27 @@ public class Cliente {
         });
     }
 
+    static class DesenhoCorpo extends EntityRenderer<Corpo> {
+        DesenhoCorpo(EntityRendererProvider.Context ctx) { super(ctx); }
+
+        @Override
+        public void render(Corpo c, float yaw, float partial, PoseStack pose, MultiBufferSource buf, int luz) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(-c.getYRot()));
+            switch (c.tipo()) {
+                case Corpo.PORCO -> Malha.desenhar("porco", pose, buf, luz);
+                case Corpo.VACA -> Malha.desenhar("vaca", pose, buf, luz);
+                case Corpo.ESQUELETO -> Malha.desenhar("esqueleto", pose, buf, luz);
+                case Corpo.CAIDO -> Malha.deitada("textures/caido.png", 2.2f, 1.017f, .08f, pose, buf, luz);
+                default -> Malha.deitada("textures/sangue.png", 1.8f, 1.8f, 0f, pose, buf, luz);
+            }
+            pose.popPose();
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(Corpo c) { return Mod_.rl("textures/sangue.png"); }
+    }
+
     static class Desenho extends EntityRenderer<Visitante> {
         static final ResourceLocation[] TEX = {
                 Mod_.rl("textures/branco.png"), Mod_.rl("textures/olhos.png"), Mod_.rl("textures/boca.png")};
@@ -271,10 +293,16 @@ public class Cliente {
             animar(v, v.tickCount + partial, pose);
             var m = pose.last().pose();
             var n = pose.last().normal();
-            if (v.modo() == Visitante.PEDINDO || v.modo() == Visitante.ESPIANDO || v.modo() == Visitante.TRANSFORMADO) {   // parado
+            if (v.modo() == Visitante.TRANSFORMADO) {
+                Malha.desenhar("fase3", pose, buf, LightTexture.FULL_BRIGHT);
+                pose.popPose();
+                super.render(v, yaw, partial, pose, buf, luz);
+                return;
+            }
+            if (v.modo() == Visitante.PEDINDO || v.modo() == Visitante.ESPIANDO) {   // parado
                 VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl(
-                        v.modo() == Visitante.TRANSFORMADO ? "textures/forma.png" : "textures/parado.png")));
-                float meia = v.modo() == Visitante.TRANSFORMADO ? 1.0006f : 0.8228f;
+                        "textures/parado.png")));
+                float meia = 0.8228f;
                 float[][] cantos = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, 2.2f, 1, 0}, {-meia, 2.2f, 0, 0}};
                 for (float[] c : cantos) {
                     q.vertex(m, c[0], c[1], 0).color(255, 255, 255, 255).uv(c[2], c[3])

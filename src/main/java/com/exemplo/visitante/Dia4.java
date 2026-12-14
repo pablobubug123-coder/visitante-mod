@@ -158,6 +158,7 @@ public class Dia4 {
             if (e.phase != TickEvent.Phase.END) return;
             var mc = Minecraft.getInstance();
             if (mc.level == null || System.currentTimeMillis() > ate) fase = 0;
+            if (mc.isPaused()) nivelAte = System.currentTimeMillis() + 2000;
             if (mc.level == null || System.currentTimeMillis() > nivelAte) nivel = 0;
             boolean agora = fase > 0;
             if (nivel != nivelPintado) {             // o dia mudou: repinta o mundo
@@ -171,9 +172,10 @@ public class Dia4 {
                 if (agora && mc.level != null) espalhar();
                 if (mc.level != null) mc.levelRenderer.allChanged();
             }
-            if (fase > 0) mc.getMusicManager().stopPlaying();
+            boolean tocaFundo = fase > 0 || nivel >= 3;
+            if (tocaFundo) mc.getMusicManager().stopPlaying();
             var sons = mc.getSoundManager();
-            if (fase > 0) {
+            if (tocaFundo) {
                 if (musica == null) {
                     musica = new SimpleSoundInstance(Mod_.MUSICA.get().getLocation(), SoundSource.MASTER, .8f, 1f,
                             SoundInstance.createUnseededRandom(), true, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);

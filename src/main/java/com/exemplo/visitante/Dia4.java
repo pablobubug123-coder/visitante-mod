@@ -249,6 +249,10 @@ public class Dia4 {
                 com.mojang.blaze3d.systems.RenderSystem.enableBlend();
                 g.blit(Mod_.rl("textures/fogo.png"), 0, h - alto, w, alto, 0, quadro * 183, 245, 183, 245, 3660);
             });
+            e.registerAboveAll("clarao", (gui, g, partial, w, h) -> {
+                long passou = System.currentTimeMillis() - inicioCaca;
+                if (fase == 4 && passou < 3000 && passou / 150 % 3 == 0) g.fill(0, 0, w, h, 0x70FF0000);
+            });
             e.registerAboveAll("lembranca", (gui, g, partial, w, h) -> {
                 if (fase != 2 && fase != 3) return;
                 g.fill(0, 0, w, h, 0xFF000000);

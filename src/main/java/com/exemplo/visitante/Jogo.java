@@ -151,7 +151,8 @@ public class Jogo {
             aparecer(p, s, 10);
             var olho = Vec3.directionFromRotation(0, p.getYRot());   // surge NA FRENTE do jogador
             s.ele.setPos(p.getX() + olho.x * 10, p.getY(), p.getZ() + olho.z * 10);
-            s.ele.modo(Visitante.TRANSFORMADO);
+            s.ele.modo(Visitante.TRANSFORMANDO);
+            tocar(p, Mod_.RISADA.get());
             olhar(s.ele, p);
         }
         int correndo = t - FIM_MORRA;
@@ -174,7 +175,12 @@ public class Jogo {
             return;
         }
         double vel = VELOCIDADE - .04 + .09 * correndo / CACADA;   // vai ficando rapido
-        if (correndo > 50) s.ele.setPos(s.ele.position().add(dir.normalize().scale(vel)));
+        if (s.ele.modo() == Visitante.TRANSFORMANDO) {
+            p.serverLevel().sendParticles(ParticleTypes.LARGE_SMOKE, s.ele.getX(), s.ele.getY() + 1.2, s.ele.getZ(),
+                    6, .5, 1, .5, .02);
+            if (correndo >= 60) s.ele.modo(Visitante.TRANSFORMADO);
+        }
+        if (correndo > 75) s.ele.setPos(s.ele.position().add(dir.normalize().scale(vel)));
         olhar(s.ele, p);
     }
 

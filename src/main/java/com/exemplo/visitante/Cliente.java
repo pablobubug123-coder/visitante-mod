@@ -1,8 +1,5 @@
 package com.exemplo.visitante;
 
-import java.io.BufferedReader;
-import java.util.ArrayList;
-import java.util.List;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -268,62 +265,36 @@ public class Cliente {
     }
 
     static class Desenho extends EntityRenderer<Visitante> {
-        static final ResourceLocation[] TEX = {
-                Mod_.rl("textures/branco.png"), Mod_.rl("textures/olhos.png"), Mod_.rl("textures/boca.png")};
-        final List<List<float[]>> tris = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        // quadros das duas formas
+        static final int NORMAL = 30, KYOKAI = 40;
 
-        Desenho(EntityRendererProvider.Context ctx) {
-            super(ctx);
-            try (BufferedReader r = Minecraft.getInstance().getResourceManager().openAsReader(Mod_.rl("modelo.txt"))) {
-                r.lines().forEach(linha -> {
-                    String[] p = linha.split(" ");
-                    float[] f = new float[p.length];
-                    for (int i = 0; i < p.length; i++) f[i] = Float.parseFloat(p[i]);
-                    tris.get((int) f[0]).add(f);
-                });
-            } catch (Exception ex) {
-                throw new RuntimeException(ex);
-            }
-        }
+        Desenho(EntityRendererProvider.Context ctx) { super(ctx); }
 
         @Override
         public void render(Visitante v, float yaw, float partial, PoseStack pose, MultiBufferSource buf, int luz) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-            animar(v, v.tickCount + partial, pose);
+            float t = v.tickCount + partial;
+            animar(v, t, pose);
+            boolean kyokai = v.modo() == Visitante.TRANSFORMADO;
+            float alto = kyokai ? 2.9f : 2.2f;
+            if (v.modo() == Visitante.TRANSFORMANDO) {     // alterna entre as formas, como uma falha
+                float k = Math.min(1f, (t - v.mudouEm) / 60f);
+                kyokai = ((int) (t * (.3f + k)) % 2 == 0) || k > .9f;
+                alto = 2.2f + .7f * k;
+            }
+            long agora = System.currentTimeMillis();
+            String textura = kyokai ? "textures/k/" + (agora / 80 % KYOKAI) + ".png"
+                    : "textures/g/" + (agora / 42 % NORMAL) + ".png";
+            float meia = alto * (kyokai ? 1.3889f : 0.7563f) / 2;
             var m = pose.last().pose();
             var n = pose.last().normal();
-            if (v.modo() == Visitante.TRANSFORMADO) {
-                Malha.desenhar("fase3", pose, buf, LightTexture.FULL_BRIGHT);
-                pose.popPose();
-                super.render(v, yaw, partial, pose, buf, luz);
-                return;
-            }
-            if (v.modo() == Visitante.PEDINDO || v.modo() == Visitante.ESPIANDO) {   // parado
-                VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl(
-                        "textures/parado.png")));
-                float meia = 0.8228f;
-                float[][] cantos = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, 2.2f, 1, 0}, {-meia, 2.2f, 0, 0}};
-                for (float[] c : cantos) {
-                    q.vertex(m, c[0], c[1], 0).color(255, 255, 255, 255).uv(c[2], c[3])
-                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
-                            .normal(n, 0, 1, 0).endVertex();
-                }
-                pose.popPose();
-                super.render(v, yaw, partial, pose, buf, luz);
-                return;
-            }
-            for (int t = 0; t < 3; t++) {
-                VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(TEX[t]));
-                for (float[] f : tris.get(t)) {
-                    // o jogo desenha quads: repete o último vértice do triângulo
-                    for (int k : new int[]{0, 1, 2, 2}) {
-                        int i = 4 + k * 5;
-                        vc.vertex(m, f[i], f[i + 1], f[i + 2]).color((int) f[1], (int) f[2], (int) f[3], 255)
-                                .uv(f[i + 3], f[i + 4]).overlayCoords(OverlayTexture.NO_OVERLAY)
-                                .uv2(LightTexture.FULL_BRIGHT).normal(n, 0, 1, 0).endVertex();
-                    }
-                }
+            VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl(textura)));
+            float[][] cantos = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, alto, 1, 0}, {-meia, alto, 0, 0}};
+            for (float[] c : cantos) {
+                q.vertex(m, c[0], c[1], 0).color(255, 255, 255, 255).uv(c[2], c[3])
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                        .normal(n, 0, 1, 0).endVertex();
             }
             pose.popPose();
             super.render(v, yaw, partial, pose, buf, luz);
@@ -334,6 +305,11 @@ public class Cliente {
             float cresce = Math.min(1f, t / 10f);          // surge crescendo
             float respira = (float) Math.sin(t * .12) * .025f;
             switch (v.modo()) {
+                case Visitante.TRANSFORMANDO -> {             // treme cada vez mais
+                    float k = Math.min(1f, (t - v.mudouEm) / 60f);
+                    pose.translate(Math.sin(t * 9) * .25 * k, Math.abs(Math.sin(t * 7)) * .2 * k, 0);
+                    pose.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(t * 5) * 20 * k));
+                }
                 case Visitante.PERSEGUINDO, Visitante.TRANSFORMADO -> {
                     pose.translate(Math.sin(t * 2.3) * .04, Math.abs(Math.sin(t * .5)) * .25, 0);
                     pose.mulPose(Axis.XP.rotationDegrees(22));
@@ -358,6 +334,6 @@ public class Cliente {
         }
 
         @Override
-        public ResourceLocation getTextureLocation(Visitante v) { return TEX[0]; }
+        public ResourceLocation getTextureLocation(Visitante v) { return Mod_.rl("textures/g/0.png"); }
     }
 }

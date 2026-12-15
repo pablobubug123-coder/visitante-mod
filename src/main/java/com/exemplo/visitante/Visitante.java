@@ -26,7 +26,8 @@ public class Visitante extends PathfinderMob {
     private boolean doOvo;
 
     // modo usado pela animação
-    public static final byte PEDINDO = 0, PERSEGUINDO = 1, ESPIANDO = 2, FELIZ = 3, TRANSFORMADO = 4;
+    public static final byte PEDINDO = 0, PERSEGUINDO = 1, ESPIANDO = 2, FELIZ = 3, TRANSFORMADO = 4, TRANSFORMANDO = 5;
+    int mudouEm;                                 // quando o modo mudou (para animar)
     private static final net.minecraft.network.syncher.EntityDataAccessor<Byte> MODO =
             net.minecraft.network.syncher.SynchedEntityData.defineId(Visitante.class,
                     net.minecraft.network.syncher.EntityDataSerializers.BYTE);
@@ -35,6 +36,12 @@ public class Visitante extends PathfinderMob {
     protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(MODO, PEDINDO);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> chave) {
+        super.onSyncedDataUpdated(chave);
+        if (MODO.equals(chave)) mudouEm = tickCount;
     }
 
     public byte modo() { return entityData.get(MODO); }

@@ -111,6 +111,23 @@ public class Dia4 {
         }
     }
 
+    static double andado, ultimoX, ultimoZ;
+
+    /** Do dia 4 em diante, cada passo no chao faz esse som. */
+    static void passos(Minecraft mc) {
+        var p = mc.player;
+        if (p == null || nivel < 3) { andado = 0; return; }
+        double dx = p.getX() - ultimoX, dz = p.getZ() - ultimoZ;
+        ultimoX = p.getX();
+        ultimoZ = p.getZ();
+        if (!p.onGround() || p.isPassenger() || Math.abs(dx) > 4 || Math.abs(dz) > 4) return;
+        andado += Math.sqrt(dx * dx + dz * dz);
+        if (andado >= (p.isSprinting() ? 1.6 : 2.2)) {
+            andado = 0;
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(Mod_.PASSOS.get(), .85f + SORTEIO.nextFloat() * .3f, .8f));
+        }
+    }
+
     static final java.util.Random SORTEIO = new java.util.Random();
 
     /** Dia 5 em diante: mantem 24 chamas espalhadas perto do jogador. */
@@ -125,6 +142,21 @@ public class Dia4 {
             int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     (int) Math.floor(x), (int) Math.floor(z));
             FOGOS.add(new double[]{x, y, z, SORTEIO.nextInt(FOGO.length), 1.2 + SORTEIO.nextDouble() * 1.8});
+        }
+    }
+
+    /** Dia 4 em diante: 30 bichinhos mortos espalhados perto do jogador. */
+    static void manterBichos(Minecraft mc) {
+        if ((nivel < 3 && !vermelho) || mc.player == null || mc.level == null) {
+            BICHOS.clear();
+            return;
+        }
+        BICHOS.removeIf(b -> mc.player.distanceToSqr(b[0], b[1], b[2]) > 45 * 45);
+        if (BICHOS.size() < 30 && mc.player.tickCount % 3 == 1) {
+            double x = mc.player.getX() + SORTEIO.nextInt(57) - 28, z = mc.player.getZ() + SORTEIO.nextInt(57) - 28;
+            int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    (int) Math.floor(x), (int) Math.floor(z));
+            BICHOS.add(new double[]{x, y, z, SORTEIO.nextInt(TAM.length)});
         }
     }
 
@@ -207,6 +239,8 @@ public class Dia4 {
             if (mc.level == null || System.currentTimeMillis() > nivelAte) nivel = 0;
             boolean agora = fase > 0;
             manterFogos(mc);
+            manterBichos(mc);
+            passos(mc);
             if (nivel != nivelPintado) {             // o dia mudou: repinta o mundo
                 nivelPintado = nivel;
                 if (mc.level != null) mc.levelRenderer.allChanged();
@@ -215,7 +249,6 @@ public class Dia4 {
                 Mod_.REDE.sendToServer(new Mod_.Voz(Sistema.nivel));
             if (agora != vermelho) {                 // repinta a grama
                 vermelho = agora;
-                if (agora && mc.level != null) espalhar();
                 if (mc.level != null) mc.levelRenderer.allChanged();
             }
             int quer = nivel >= 4 ? 5 : (fase > 0 || nivel >= 3) ? 4 : 0;     // 4 = dia 4, 5 = dia 5 em diante
@@ -263,7 +296,7 @@ public class Dia4 {
         @SubscribeEvent
         public static void ceu(RenderLevelStageEvent e) {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
-                if (vermelho) desenharBichos(e);
+                if (vermelho || nivel >= 3) desenharBichos(e);
                 if (nivel >= 4) desenharFogos(e);
             }
             if (!vermelho || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;

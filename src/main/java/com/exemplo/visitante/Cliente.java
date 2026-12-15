@@ -284,13 +284,16 @@ public class Cliente {
                 alto = 2.2f + .7f * k;
             }
             long agora = System.currentTimeMillis();
-            String textura = kyokai ? "textures/k/" + (agora / 80 % KYOKAI) + ".png"
-                    : "textures/g/" + (agora / 42 % NORMAL) + ".png";
+            String textura = kyokai ? "textures/kyokai.png" : "textures/normal.png";
+            int colunas = kyokai ? 8 : 6, linhas = kyokai ? 5 : 5, total = kyokai ? KYOKAI : NORMAL;
+            int quadro = (int) (agora / (kyokai ? 80 : 42) % total);
+            float u0 = (quadro % colunas) / (float) colunas, u1 = (quadro % colunas + 1) / (float) colunas;
+            float v0 = (quadro / colunas) / (float) linhas, v1 = (quadro / colunas + 1) / (float) linhas;
             float meia = alto * (kyokai ? 1.3889f : 0.7563f) / 2;
             var m = pose.last().pose();
             var n = pose.last().normal();
             VertexConsumer q = buf.getBuffer(RenderType.entityCutoutNoCull(Mod_.rl(textura)));
-            float[][] cantos = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, alto, 1, 0}, {-meia, alto, 0, 0}};
+            float[][] cantos = {{-meia, 0, u0, v1}, {meia, 0, u1, v1}, {meia, alto, u1, v0}, {-meia, alto, u0, v0}};
             for (float[] c : cantos) {
                 q.vertex(m, c[0], c[1], 0).color(255, 255, 255, 255).uv(c[2], c[3])
                         .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
@@ -334,6 +337,6 @@ public class Cliente {
         }
 
         @Override
-        public ResourceLocation getTextureLocation(Visitante v) { return Mod_.rl("textures/g/0.png"); }
+        public ResourceLocation getTextureLocation(Visitante v) { return Mod_.rl("textures/normal.png"); }
     }
 }

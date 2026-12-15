@@ -110,7 +110,6 @@ public class Dia4 {
             BICHOS.add(new double[]{x, y, z, i % TAM.length});
         }
     }
-    }
 
     static final java.util.Random SORTEIO = new java.util.Random();
 

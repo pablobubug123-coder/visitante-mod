@@ -44,6 +44,7 @@ public class Mod_ {
     public static final RegistryObject<SoundEvent> SIM = som("sim");
     public static final RegistryObject<SoundEvent> PANICO = som("panico");
     public static final RegistryObject<SoundEvent> MUSICA = som("musica");
+    public static final RegistryObject<SoundEvent> MUSICA5 = som("musica5");
     public static final RegistryObject<SoundEvent> CACA = som("caca");
     public static final SimpleChannel REDE = NetworkRegistry.newSimpleChannel(rl("rede"), () -> "1", "1"::equals, "1"::equals);
 

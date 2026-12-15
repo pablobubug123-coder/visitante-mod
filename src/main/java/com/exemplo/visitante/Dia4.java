@@ -26,6 +26,7 @@ public class Dia4 {
     static long ate, inicioCaca;
     static boolean vermelho;
     static SoundInstance musica;
+    static int tocando;
     static int nivel, nivelPintado;
     static long nivelAte;
 
@@ -94,6 +95,8 @@ public class Dia4 {
 
     /** Bichinhos espalhados em volta do jogador enquanto dura o dia 4. */
     static final java.util.List<double[]> BICHOS = new java.util.ArrayList<>();
+    static final int[][] FOGO = {{302, 171},{91, 127},{88, 129},{98, 144},{78, 119},{69, 142},{127, 155},{56, 124},{42, 92},{208, 102}};
+    static final java.util.List<double[]> FOGOS = new java.util.ArrayList<>();
     static final int[][] TAM = {{82, 115},{43, 79},{47, 47},{43, 43},{61, 93},{122, 75},{93, 65},{186, 65},{108, 93},{90, 65},{94, 39},{132, 107},{54, 36},{65, 133},{133, 89},{61, 47}};
 
     static void espalhar() {
@@ -105,6 +108,49 @@ public class Dia4 {
             int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     (int) Math.floor(x), (int) Math.floor(z));
             BICHOS.add(new double[]{x, y, z, i % TAM.length});
+        }
+    }
+    }
+
+    static final java.util.Random SORTEIO = new java.util.Random();
+
+    /** Dia 5 em diante: mantem 24 chamas espalhadas perto do jogador. */
+    static void manterFogos(Minecraft mc) {
+        if (nivel < 4 || mc.player == null || mc.level == null) {
+            FOGOS.clear();
+            return;
+        }
+        FOGOS.removeIf(f -> mc.player.distanceToSqr(f[0], f[1], f[2]) > 45 * 45);
+        if (FOGOS.size() < 24 && mc.player.tickCount % 3 == 0) {
+            double x = mc.player.getX() + SORTEIO.nextInt(61) - 30, z = mc.player.getZ() + SORTEIO.nextInt(61) - 30;
+            int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    (int) Math.floor(x), (int) Math.floor(z));
+            FOGOS.add(new double[]{x, y, z, SORTEIO.nextInt(FOGO.length), 1.2 + SORTEIO.nextDouble() * 1.8});
+        }
+    }
+
+    static void desenharFogos(RenderLevelStageEvent e) {
+        var cam = e.getCamera().getPosition();
+        var buf = Minecraft.getInstance().renderBuffers().bufferSource();
+        var pose = e.getPoseStack();
+        long ms = System.currentTimeMillis();
+        for (double[] f : FOGOS) {
+            int k = (int) ((f[3] + ms / 140) % FOGO.length);
+            float alt = (float) f[4], meia = alt * FOGO[k][0] / FOGO[k][1] / 2;
+            pose.pushPose();
+            pose.translate(f[0] - cam.x, f[1] - cam.y, f[2] - cam.z);
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-e.getCamera().getYRot() + 180));
+            var m = pose.last().pose();
+            var n = pose.last().normal();
+            var tipo = net.minecraft.client.renderer.RenderType.entityCutoutNoCull(Mod_.rl("textures/fogo/" + k + ".png"));
+            var vc = buf.getBuffer(tipo);
+            float[][] c = {{-meia, 0, 0, 1}, {meia, 0, 1, 1}, {meia, alt, 1, 0}, {-meia, alt, 0, 0}};
+            for (float[] q : c)
+                vc.vertex(m, q[0], q[1], 0).color(255, 255, 255, 255).uv(q[2], q[3])
+                        .overlayCoords(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                        .uv2(net.minecraft.client.renderer.LightTexture.FULL_BRIGHT).normal(n, 0, 1, 0).endVertex();
+            buf.endBatch(tipo);
+            pose.popPose();
         }
     }
 
@@ -161,6 +207,7 @@ public class Dia4 {
             if (mc.isPaused()) nivelAte = System.currentTimeMillis() + 2000;
             if (mc.level == null || System.currentTimeMillis() > nivelAte) nivel = 0;
             boolean agora = fase > 0;
+            manterFogos(mc);
             if (nivel != nivelPintado) {             // o dia mudou: repinta o mundo
                 nivelPintado = nivel;
                 if (mc.level != null) mc.levelRenderer.allChanged();
@@ -172,18 +219,19 @@ public class Dia4 {
                 if (agora && mc.level != null) espalhar();
                 if (mc.level != null) mc.levelRenderer.allChanged();
             }
-            boolean tocaFundo = fase > 0 || nivel >= 3;
-            if (tocaFundo) mc.getMusicManager().stopPlaying();
+            int quer = nivel >= 4 ? 5 : (fase > 0 || nivel >= 3) ? 4 : 0;     // 4 = dia 4, 5 = dia 5 em diante
+            if (quer > 0) mc.getMusicManager().stopPlaying();
             var sons = mc.getSoundManager();
-            if (tocaFundo) {
-                if (musica == null) {
-                    musica = new SimpleSoundInstance(Mod_.MUSICA.get().getLocation(), SoundSource.MASTER, .8f, 1f,
-                            SoundInstance.createUnseededRandom(), true, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);
-                    sons.play(musica);
-                }
-            } else if (musica != null) {
-                sons.stop(musica);
+            if (quer != tocando) {
+                if (musica != null) sons.stop(musica);
                 musica = null;
+                tocando = quer;
+            }
+            if (quer > 0 && musica == null) {
+                var som = quer == 5 ? Mod_.MUSICA5.get() : Mod_.MUSICA.get();
+                musica = new SimpleSoundInstance(som.getLocation(), SoundSource.MASTER, .8f, 1f,
+                        SoundInstance.createUnseededRandom(), true, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);
+                sons.play(musica);
             }
             if (fase == 4) {
                 if (caca == null) {
@@ -215,7 +263,10 @@ public class Dia4 {
 
         @SubscribeEvent
         public static void ceu(RenderLevelStageEvent e) {
-            if (vermelho && e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) desenharBichos(e);
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+                if (vermelho) desenharBichos(e);
+                if (nivel >= 4) desenharFogos(e);
+            }
             if (!vermelho || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
             RenderSystem.clearColor(.45f, .02f, .02f, 1f);
             RenderSystem.clear(16384, Minecraft.ON_OSX);     // 16384 = buffer de cor
@@ -244,10 +295,10 @@ public class Dia4 {
                 g.fill(0, 0, w, h, (Math.min(150, alfa) << 24) | 0x990000);
             });
             e.registerAboveAll("fogo", (gui, g, partial, w, h) -> {
-                if (!vermelho) return;
-                int quadro = (int) (System.currentTimeMillis() / 70 % 20), alto = h / 4;
+                if (!vermelho) return;                       // fogo do dia 4
+                int quadro = (int) (System.currentTimeMillis() / 70 % 20), alto = h / 2;
                 com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-                g.blit(Mod_.rl("textures/fogo.png"), 0, h - alto, w, alto, 0, quadro * 183, 245, 183, 245, 3660);
+                g.blit(Mod_.rl("textures/fogo_tela.png"), 0, h - alto, w, alto, 0, quadro * 183, 245, 183, 245, 3660);
             });
             e.registerAboveAll("clarao", (gui, g, partial, w, h) -> {
                 long passou = System.currentTimeMillis() - inicioCaca;

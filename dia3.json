@@ -1,0 +1,23 @@
+{
+ "display": {
+  "icon": {
+   "item": "minecraft:clock"
+  },
+  "title": {
+   "text": "Terceiro dia"
+  },
+  "description": {
+   "text": "Ele ainda está te observando."
+  },
+  "frame": "task",
+  "show_toast": true,
+  "announce_to_chat": true,
+  "hidden": false
+ },
+ "criteria": {
+  "x": {
+   "trigger": "minecraft:impossible"
+  }
+ },
+ "parent": "visitante:raiz"
+}

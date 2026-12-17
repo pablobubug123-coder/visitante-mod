@@ -1,0 +1,23 @@
+{
+ "display": {
+  "icon": {
+   "item": "minecraft:clock"
+  },
+  "title": {
+   "text": "Segundo dia"
+  },
+  "description": {
+   "text": "Você sobreviveu ao primeiro dia."
+  },
+  "frame": "task",
+  "show_toast": true,
+  "announce_to_chat": true,
+  "hidden": false
+ },
+ "criteria": {
+  "x": {
+   "trigger": "minecraft:impossible"
+  }
+ },
+ "parent": "visitante:raiz"
+}

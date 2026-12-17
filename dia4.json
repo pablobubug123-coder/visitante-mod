@@ -1,0 +1,23 @@
+{
+ "display": {
+  "icon": {
+   "item": "minecraft:redstone"
+  },
+  "title": {
+   "text": "O céu vermelho"
+  },
+  "description": {
+   "text": "Chegou o dia 4."
+  },
+  "frame": "goal",
+  "show_toast": true,
+  "announce_to_chat": true,
+  "hidden": false
+ },
+ "criteria": {
+  "x": {
+   "trigger": "minecraft:impossible"
+  }
+ },
+ "parent": "visitante:raiz"
+}

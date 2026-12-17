@@ -1,0 +1,23 @@
+{
+ "display": {
+  "icon": {
+   "item": "minecraft:written_book"
+  },
+  "title": {
+   "text": "A casa dele"
+  },
+  "description": {
+   "text": "Você encontrou o lar do visitante."
+  },
+  "frame": "task",
+  "show_toast": true,
+  "announce_to_chat": true,
+  "hidden": false
+ },
+ "criteria": {
+  "x": {
+   "trigger": "minecraft:impossible"
+  }
+ },
+ "parent": "visitante:raiz"
+}

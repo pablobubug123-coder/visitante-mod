@@ -1,0 +1,1 @@
+{"music.menu": {"replace": true, "sounds": [{"name": "visitante:menu", "stream": true}]}, "ui.button.click": {"replace": true, "sounds": ["visitante:clique"]}}

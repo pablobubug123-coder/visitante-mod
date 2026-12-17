@@ -1,0 +1,23 @@
+{
+ "display": {
+  "icon": {
+   "item": "minecraft:totem_of_undying"
+  },
+  "title": {
+   "text": "Descanse em paz"
+  },
+  "description": {
+   "text": "Você libertou o visitante."
+  },
+  "frame": "challenge",
+  "show_toast": true,
+  "announce_to_chat": true,
+  "hidden": false
+ },
+ "criteria": {
+  "x": {
+   "trigger": "minecraft:impossible"
+  }
+ },
+ "parent": "visitante:raiz"
+}
